@@ -172,3 +172,37 @@ def test_derive_plan_statuses_handles_stays_revisits_and_pruned_nodes() -> None:
     assert derived_node_status(statuses, "a") == "current"
     assert derived_node_status(statuses, "b") == "visited"
     assert derived_node_status(statuses, "c") == "upcoming"
+
+
+def test_derive_plan_statuses_tracks_lh_teach_question_node_id_and_camel_case() -> None:
+    tree = parse_and_create_tree("graph TD\na[A] --> b[B] --> c[C]")
+    messages = [
+        {
+            "id": "m1",
+            "role": "assistant",
+            "content": [
+                {
+                    "type": "toolCall",
+                    "id": "c1",
+                    "name": "lh_teach_question",
+                    "arguments": {"node_id": "a", "question_type": "predict"},
+                }
+            ],
+        },
+        {
+            "id": "m2",
+            "role": "assistant",
+            "content": [
+                {
+                    "type": "toolCall",
+                    "id": "c2",
+                    "name": "lh_teach_question",
+                    "arguments": {"nodeId": "b", "question_type": "check"},
+                }
+            ],
+        },
+    ]
+    statuses = derive_plan_statuses(tree, messages)
+    assert statuses.current == "b"
+    assert statuses.visited == frozenset({"a"})
+    assert derived_node_status(statuses, "c") == "upcoming"

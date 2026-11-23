@@ -14,7 +14,9 @@ HEADER_RE = re.compile(r"^(graph|flowchart)\s+(td|tb|lr|rl|bt)\s*$", re.IGNORECA
 SLUG_RE = re.compile(r"^[a-z0-9]+([_-][a-z0-9]+)*$")
 ARROW_RE = re.compile(r"-->|==>|-\.\->")
 ENDPOINT_RE = re.compile(r'^([^\s()\[\]]+)\s*(?:\[([^\[\]]*)\]|\(\s*"([^"]*)"\s*\)|\(([^()]*)\))?$')
-TEACHING_QUESTION_TOOLS = frozenset({"quiz", "explain", "lh_check", "lh_predict"})
+TEACHING_QUESTION_TOOLS = frozenset(
+    {"quiz", "explain", "lh_check", "lh_predict", "lh_teach_question"}
+)
 
 
 @dataclass(frozen=True, slots=True)
