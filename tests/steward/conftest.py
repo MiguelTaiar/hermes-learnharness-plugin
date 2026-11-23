@@ -57,11 +57,11 @@ class ScriptedLlmClient:
         )
         with self._lock:
             self.calls.append(call)
-            if self._responder is not None:
-                return self._responder(call)
-            if not self._queue:
-                raise AssertionError(f"Unexpected LLM call #{len(self.calls)}: {schema_name}")
-            return self._queue.pop(0)
+            if self._responder is None:
+                if not self._queue:
+                    raise AssertionError(f"Unexpected LLM call #{len(self.calls)}: {schema_name}")
+                return self._queue.pop(0)
+        return self._responder(call)
 
 
 def json_result(payload: dict[str, Any], *, model: str = "test-model") -> StructuredCallResult:
