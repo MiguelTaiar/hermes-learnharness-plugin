@@ -13,6 +13,7 @@ from store.errors import CorruptDataError, PathSafetyError
 from store.io import (
     atomic_json_write,
     atomic_jsonl_write,
+    file_lock,
     locked_jsonl_append,
     read_json_file,
     read_jsonl_file,
@@ -128,3 +129,13 @@ def test_resolve_data_dir_precedence_and_no_caching(
     assert resolve_data_dir() == (hermes_plugin_dir / "learnharness").resolve()
     # Explicit configured_data_dir still overrides Hermes plugin_data_dir
     assert resolve_data_dir(custom) == custom.resolve()
+
+
+def test_file_lock_is_reentrant_within_same_thread(tmp_path: Path) -> None:
+    lock_path = tmp_path / ".reentrant.lock"
+    entered: list[str] = []
+    with file_lock(lock_path):
+        entered.append("outer")
+        with file_lock(lock_path):
+            entered.append("inner")
+    assert entered == ["outer", "inner"]

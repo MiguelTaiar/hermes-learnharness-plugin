@@ -22,6 +22,7 @@ else:
 
 _THREAD_LOCKS_GUARD = threading.Lock()
 _THREAD_LOCKS: dict[Path, threading.RLock] = {}
+_THREAD_STATE = threading.local()
 
 
 def _get_thread_lock(lock_path: Path) -> threading.RLock:
@@ -32,6 +33,14 @@ def _get_thread_lock(lock_path: Path) -> threading.RLock:
             lock = threading.RLock()
             _THREAD_LOCKS[resolved] = lock
         return lock
+
+
+def _thread_lock_depths() -> dict[Path, int]:
+    depths = getattr(_THREAD_STATE, "depths", None)
+    if depths is None:
+        depths = {}
+        _THREAD_STATE.depths = depths
+    return depths
 
 
 def safe_path(root: Path, relative: str | Path) -> Path:
@@ -96,19 +105,36 @@ def strict_json_dumps(value: Any, *, indent: int | None = None, compact: bool = 
 
 @contextmanager
 def file_lock(lock_path: Path) -> Iterator[None]:
-    """Acquire both an in-process RLock and an OS-level exclusive lock on lock_path."""
+    """Acquire both an in-process RLock and an OS-level exclusive lock on lock_path.
+
+    Re-entrant within the same thread: nested calls on the same resolved lock_path
+    reuse the outermost OS file descriptor and flock rather than self-deadlocking.
+    """
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    thread_lock = _get_thread_lock(lock_path)
+    resolved = lock_path.resolve()
+    thread_lock = _get_thread_lock(resolved)
     with thread_lock:
-        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        depths = _thread_lock_depths()
+        depth = depths.get(resolved, 0)
+        if depth > 0:
+            depths[resolved] = depth + 1
+            try:
+                yield
+            finally:
+                depths[resolved] = depth
+            return
+
+        fd = os.open(resolved, os.O_CREAT | os.O_RDWR, 0o600)
         try:
             if sys.platform == "win32":
                 msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
             else:
                 fcntl.flock(fd, fcntl.LOCK_EX)
+            depths[resolved] = 1
             try:
                 yield
             finally:
+                depths.pop(resolved, None)
                 if sys.platform == "win32":
                     os.lseek(fd, 0, os.SEEK_SET)
                     msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
