@@ -206,8 +206,7 @@ def build_tool_handlers(runtime: ToolRuntimePort) -> dict[str, Callable[..., str
                         "truncated": ingested.truncated,
                     },
                     "prior_graph": [
-                        {"id": n.id, "name": n.name, "statement": n.statement}
-                        for n in prior_hits
+                        {"id": n.id, "name": n.name, "statement": n.statement} for n in prior_hits
                     ],
                 }
             )

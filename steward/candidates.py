@@ -7,7 +7,10 @@ import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 
-from store.models import ExtractedProposition, GraphNode
+if __package__ and "." in __package__:
+    from ..store.models import ExtractedProposition, GraphNode
+else:
+    from store.models import ExtractedProposition, GraphNode
 
 from .models import CandidateMatch
 

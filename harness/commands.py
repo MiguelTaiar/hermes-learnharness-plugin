@@ -23,7 +23,9 @@ else:
     from store.models import ChatRecord, HermesSessionMeta, SourceRef
     from store.repository import GraphStore, IndexStore, SessionStore
 
-_RESERVED_SUBCOMMANDS = frozenset({"help", "-h", "--help", "status", "pause", "end", "list", "graph", "resume"})
+_RESERVED_SUBCOMMANDS = frozenset(
+    {"help", "-h", "--help", "status", "pause", "end", "list", "graph", "resume"}
+)
 
 
 class CommandRuntimePort(Protocol):
@@ -177,7 +179,9 @@ def handle_learn_command(
                     f"Phase: {meta.phase} | Status: {meta.status}",
                 ]
                 if meta.source is not None:
-                    lines.append(f"Source: {meta.source.kind} ({meta.source.status}) — {meta.source.ref}")
+                    lines.append(
+                        f"Source: {meta.source.kind} ({meta.source.status}) — {meta.source.ref}"
+                    )
                 if rec.tree is not None:
                     lines.append(format_plan_summary(rec.tree, rec.messages, max_chars=800))
                 lines.append(
@@ -283,7 +287,11 @@ def handle_learn_command(
             triggered = bool(runtime.trigger_extraction(active_id))
         except Exception:
             triggered = False
-        bg_note = "Background Knowledge Graph extraction started." if triggered else "Knowledge Graph extraction skipped."
+        bg_note = (
+            "Background Knowledge Graph extraction started."
+            if triggered
+            else "Knowledge Graph extraction skipped."
+        )
         return f"Completed LearnHarness lesson `{rec.id}` ({rec.title}). {bg_note}"
 
     if cmd == "list":
@@ -365,9 +373,7 @@ def handle_learn_command(
             index.set_pending_sender(plat, sender_id, rec.id)
 
         meta = rec.hermes or HermesSessionMeta()
-        lines = [
-            f"Resumed LearnHarness lesson `{rec.id}`: {rec.title} (phase: {meta.phase})."
-        ]
+        lines = [f"Resumed LearnHarness lesson `{rec.id}`: {rec.title} (phase: {meta.phase})."]
         if rec.tree is not None:
             lines.append(format_plan_summary(rec.tree, rec.messages, max_chars=800))
         if meta.pending_question and meta.pending_question.get("question"):
@@ -428,7 +434,5 @@ def handle_learn_command(
     ]
     if ingested.warning:
         lines.append(f"Note: {ingested.warning}")
-    lines.append(
-        "Probing started automatically." if kicked else "Send a reply to start probing."
-    )
+    lines.append("Probing started automatically." if kicked else "Send a reply to start probing.")
     return "\n".join(lines)

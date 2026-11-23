@@ -214,9 +214,7 @@ class LearnHarnessHooks:
             sessions, graph_store, index = self.runtime.get_stores()
             chat_id = index.get_active_chat_id(sid)
             if chat_id is None:
-                chat_id = self._promote_pending_sender(
-                    sessions, index, sid, platform, sender_id
-                )
+                chat_id = self._promote_pending_sender(sessions, index, sid, platform, sender_id)
             if chat_id is None:
                 return None
 
@@ -347,9 +345,7 @@ class LearnHarnessHooks:
 
             if tool_name == "lh_teach_question" and record is not None and record.tree is not None:
                 raw_node = (args or {}).get("node_id") or (args or {}).get("nodeId") or ""
-                node_decision = validate_teach_node_id(
-                    raw_node, [n.id for n in record.tree.nodes]
-                )
+                node_decision = validate_teach_node_id(raw_node, [n.id for n in record.tree.nodes])
                 if not node_decision.allowed:
                     return {
                         "action": "block",
@@ -393,7 +389,9 @@ class LearnHarnessHooks:
 
             turn_key = (sid, str(turn_id or ""))
             is_error = _parse_tool_error(result, status)
-            result_str = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
+            result_str = (
+                result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
+            )
 
             started_chat_id: str | None = None
             if tool_name in ("lh_start_session", "lh_resume_session") and not is_error:

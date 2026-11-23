@@ -53,14 +53,10 @@ def test_full_tool_lifecycle_happy_path_and_gates(tool_runtime: Any) -> None:
     assert q_res["ok"] is True
     assert q_res["turn_gate"] == "awaiting_probe_answer"
 
-    q2_res = _loads(
-        handlers["lh_probe_question"]({"question": "Second question?"}, session_id=sid)
-    )
+    q2_res = _loads(handlers["lh_probe_question"]({"question": "Second question?"}, session_id=sid))
     assert q2_res["ok"] is False
 
-    done_blocked = _loads(
-        handlers["lh_probe_done"]({"goal": "G", "summary": "S"}, session_id=sid)
-    )
+    done_blocked = _loads(handlers["lh_probe_done"]({"goal": "G", "summary": "S"}, session_id=sid))
     assert done_blocked["ok"] is False
 
     # Simulate next learner turn clearing turn_gate
@@ -301,3 +297,108 @@ def test_graph_lookup_and_error_resilience(tool_runtime: Any) -> None:
     res = _loads(broken_handlers["lh_graph_lookup"]({}))
     assert res["ok"] is False
     assert "boom" in res["error"]
+
+
+def test_tool_validation_edges_and_session_switching(tool_runtime: Any) -> None:
+    handlers = build_tool_handlers(tool_runtime)
+    sid = "sess_edges"
+
+    # Empty / missing checks
+    assert _loads(handlers["lh_start_session"]({"input": ""}))["ok"] is False
+    assert _loads(handlers["lh_resume_session"]({}, session_id=sid))["ok"] is False
+    assert _loads(handlers["lh_resume_session"]({"chat_id": "chat_000000000000"}))["ok"] is False
+    assert _loads(handlers["lh_pause_session"]({}, session_id=sid))["ok"] is False
+    assert _loads(handlers["lh_complete_session"]({}, session_id=sid))["ok"] is False
+    assert _loads(handlers["lh_probe_question"]({"question": "Q"}, session_id=sid))["ok"] is False
+    assert (
+        _loads(handlers["lh_probe_done"]({"goal": "G", "summary": "S"}, session_id=sid))["ok"]
+        is False
+    )
+    assert (
+        _loads(handlers["lh_plan_init"]({"mermaid": "graph TD\na[A]"}, session_id=sid))["ok"]
+        is False
+    )
+
+    # Start session 1, then start session 2 on same sid (auto-pauses session 1)
+    s1 = _loads(handlers["lh_start_session"]({"input": "Topic One"}, session_id=sid))
+    assert s1["ok"] is True
+    s2 = _loads(handlers["lh_start_session"]({"input": "Topic Two"}, session_id=sid))
+    assert s2["ok"] is True
+    assert tool_runtime.sessions.get_session(s1["chat_id"]).hermes.status == "paused"
+
+    # Empty probe fields
+    assert _loads(handlers["lh_probe_question"]({"question": ""}, session_id=sid))["ok"] is False
+    assert (
+        _loads(handlers["lh_probe_done"]({"goal": "", "summary": "S"}, session_id=sid))["ok"]
+        is False
+    )
+    assert (
+        _loads(handlers["lh_probe_done"]({"goal": "G", "summary": "S"}, session_id=sid))["ok"]
+        is True
+    )
+
+    # Empty mermaid and PlanTree cycle error
+    assert _loads(handlers["lh_plan_init"]({"mermaid": ""}, session_id=sid))["ok"] is False
+    cycle = _loads(
+        handlers["lh_plan_init"]({"mermaid": "graph TD\na[A] --> b[B]\nb --> a"}, session_id=sid)
+    )
+    assert cycle["ok"] is False
+    assert "cycle" in cycle["errors"][0].lower()
+
+    # Valid plan + clear turn_gate -> invalid question_type & empty committed_answer
+    assert (
+        _loads(handlers["lh_plan_init"]({"mermaid": "graph TD\na[A]"}, session_id=sid))["ok"]
+        is True
+    )
+    tool_runtime.sessions.update_session(
+        s2["chat_id"],
+        lambda rec: type(rec)(
+            id=rec.id,
+            title=rec.title,
+            created_at=rec.created_at,
+            updated_at=rec.updated_at,
+            messages=rec.messages,
+            tree=rec.tree,
+            hermes=type(rec.hermes)(
+                status="active", phase="plan", turn_gate=None, conversation_ids=(sid,)
+            ),
+        ),
+    )
+    assert (
+        _loads(
+            handlers["lh_teach_question"](
+                {"node_id": "a", "question_type": "bad", "question": "Q", "committed_answer": "A"},
+                session_id=sid,
+            )
+        )["ok"]
+        is False
+    )
+    assert (
+        _loads(
+            handlers["lh_teach_question"](
+                {"node_id": "a", "question_type": "check", "question": "Q", "committed_answer": ""},
+                session_id=sid,
+            )
+        )["ok"]
+        is False
+    )
+
+    # Start & resume without session_id use set_last_active path
+    s_nosid = _loads(handlers["lh_start_session"]({"input": "No Session ID", "title": "Explicit"}))
+    assert s_nosid["ok"] is True
+    assert s_nosid["title"] == "Explicit"
+    r_nosid = _loads(handlers["lh_resume_session"]({}))
+    assert r_nosid["ok"] is True
+    assert r_nosid["chat_id"] == s_nosid["chat_id"]
+
+    # Every handler catches unexpected runtime errors cleanly
+    class _Boom:
+        def get_stores(self) -> Any:
+            raise RuntimeError("store boom")
+
+    bh = build_tool_handlers(_Boom())  # type: ignore[arg-type]
+    for name, fn in bh.items():
+        res = _loads(
+            fn({"input": "x", "question": "q", "goal": "g", "summary": "s", "mermaid": "m"})
+        )
+        assert res["ok"] is False, f"{name} did not return ok=False on exception"

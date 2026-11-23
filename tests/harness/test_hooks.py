@@ -130,9 +130,7 @@ def test_pre_tool_call_enforces_lh_gates_and_fails_open_for_other_tools(tool_run
 
     broken_hooks = LearnHarnessHooks(BrokenRuntime())  # type: ignore[arg-type]
     assert broken_hooks.pre_tool_call(tool_name="terminal", args={}, session_id=sid) is None
-    fail_closed = broken_hooks.pre_tool_call(
-        tool_name="lh_teach_question", args={}, session_id=sid
-    )
+    fail_closed = broken_hooks.pre_tool_call(tool_name="lh_teach_question", args={}, session_id=sid)
     assert fail_closed is not None and fail_closed["action"] == "block"
 
 
@@ -188,7 +186,10 @@ def test_post_tool_and_post_llm_record_v1_transcript_and_missed_question_nudge(
     # Turn 2: missed_question_nudge fires; assistant calls lh_teach_question + lh_complete_session
     ctx2 = hooks.pre_llm_call(session_id=sid, user_message="Got it.", turn_id="turn_2")
     assert ctx2 is not None
-    assert "CORRECTION: Your previous teach turn ended without calling `lh_teach_question`" in ctx2["context"]
+    assert (
+        "CORRECTION: Your previous teach turn ended without calling `lh_teach_question`"
+        in ctx2["context"]
+    )
 
     q_res = handlers["lh_teach_question"](
         {
@@ -271,3 +272,84 @@ def test_post_compaction_and_finalize_reset_hooks(tool_runtime: Any) -> None:
         "on_session_finalize",
         "on_session_reset",
     }
+
+
+def test_hooks_multimodal_local_promotion_reset_and_fail_open_paths(tool_runtime: Any) -> None:
+    hooks = LearnHarnessHooks(tool_runtime)
+    handlers = build_tool_handlers(tool_runtime)
+
+    # Local CLI pending sender promotion
+    rec = tool_runtime.sessions.create_session(
+        "Category Theory",
+        hermes=HermesSessionMeta(status="active", phase="probe"),
+    )
+    tool_runtime.index.set_pending_sender("cli", "local", rec.id)
+    pre = hooks.pre_llm_call(
+        session_id="cli_sess_1",
+        user_message=[{"type": "text", "text": "Start now"}, "with extra"],
+        platform="cli",
+        turn_id="t1",
+    )
+    assert pre is not None
+    assert "Category Theory" in pre["context"]
+
+    # post_tool_call with error JSON & status='error'
+    hooks.post_tool_call(
+        tool_name="lh_probe_question",
+        args={"question": ""},
+        result='{"ok": false, "error": "empty"}',
+        session_id="cli_sess_1",
+        turn_id="t1",
+    )
+    hooks.post_tool_call(
+        tool_name="read_file",
+        args={},
+        result="ignored",
+        session_id="cli_sess_1",
+        turn_id="t1",
+    )
+    hooks.post_llm_call(session_id="cli_sess_1", turn_id="t1", assistant_response="Retry.")
+
+    # on_session_reset pauses active session
+    hooks.on_session_reset(session_id="cli_sess_1")
+    assert tool_runtime.sessions.get_session(rec.id).hermes.status == "paused"
+
+    # Empty session_id or completed session does not error
+    hooks.on_session_finalize(session_id="")
+    hooks.post_compaction(session_id="s2", old_session_id="s1")
+
+    # Unknown session on pre_llm_call / post_llm_call returns cleanly
+    assert hooks.pre_llm_call(session_id="", user_message="hi") is None
+    assert hooks.post_llm_call(session_id="", assistant_response="hi") is None
+
+    # Completed session is not reverted to paused on finalize
+    start2 = json.loads(handlers["lh_start_session"]({"input": "Sets"}, session_id="s_done"))
+    cid2 = start2["chat_id"]
+    tool_runtime.sessions.update_session(
+        cid2,
+        lambda r: ChatRecord(
+            id=r.id,
+            title=r.title,
+            created_at=r.created_at,
+            updated_at=r.updated_at,
+            messages=r.messages,
+            hermes=HermesSessionMeta(status="completed", phase="teach"),
+        ),
+    )
+    hooks.on_session_finalize(session_id="s_done")
+    assert tool_runtime.sessions.get_session(cid2).hermes.status == "completed"
+
+    # Missing chat file on disk is handled cleanly in pre_llm_call, pre_tool_call, post_llm_call
+    tool_runtime.index.bind_conversation("s_ghost", cid2)
+    (tool_runtime.data_dir / "chats" / f"{cid2}.json").unlink()
+    assert hooks.pre_llm_call(session_id="s_ghost", user_message="hi", turn_id="t_g") is None
+    assert hooks.pre_tool_call(tool_name="lh_probe_question", session_id="s_ghost") is not None
+    hooks.post_tool_call(
+        tool_name="lh_probe_question",
+        args={},
+        result="ok",
+        status="error",
+        session_id="s_ghost",
+        turn_id="t_g",
+    )
+    hooks.post_llm_call(session_id="s_ghost", turn_id="t_g", assistant_response="hi")

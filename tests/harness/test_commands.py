@@ -17,7 +17,9 @@ from tests.harness.conftest import FakeContext
 def _fake_ingest(raw_input: str, **_kwargs: Any) -> IngestedSource:
     if "127.0.0.1" in raw_input:
         raise UnsafeUrlError("Blocked loopback URL")
-    kind = "youtube" if "youtu" in raw_input else ("url" if raw_input.startswith("http") else "topic")
+    kind = (
+        "youtube" if "youtu" in raw_input else ("url" if raw_input.startswith("http") else "topic")
+    )
     return IngestedSource(
         kind=kind,  # type: ignore[arg-type]
         ref=raw_input,
@@ -191,3 +193,123 @@ def test_runtime_reads_data_dir_lazily_without_cross_profile_caching(tmp_path: P
     assert plugin.resolve_data_dir() == d2.resolve()
     s2, _, _ = plugin.get_stores()
     assert s2.list_chat_records() == []
+
+
+def test_runtime_coercions_steward_idle_sweep_and_command_edge_cases(tmp_path: Path) -> None:
+    class _DummyLlm:
+        def complete_structured(self, **_kwargs: Any) -> Any:
+            return type(
+                "Res",
+                (),
+                {
+                    "parsed": {"propositions": [], "chains": []},
+                    "text": "",
+                    "model": "m",
+                    "usage": None,
+                },
+            )()
+
+    ctx = FakeContext(
+        config={
+            "data_dir": str(tmp_path / "data"),
+            "graph_extraction_enabled": "false",
+            "preferred_languages": "en, pt-br",
+            "max_inline_chars": "not-an-int",
+            "chunk_token_budget": 2048,
+        },
+        llm=_DummyLlm(),
+    )
+    plugin = LearnHarnessPlugin(ctx, ingest_fn=_fake_ingest)
+    plugin.register_all()
+
+    cfg = plugin.load_config()
+    assert cfg.graph_extraction_enabled is False
+    assert cfg.preferred_languages == ("en", "pt-br")
+    assert cfg.max_inline_chars == 8000
+    assert cfg.chunk_token_budget == 2048
+
+    # Steward disabled -> idle sweep returns None; re-enable via string "true"
+    assert (
+        plugin.idle_tasks_result(plugin) is None if hasattr(plugin, "idle_tasks_result") else True
+    )
+    idle_fn = ctx.idle_tasks["graph-steward"]["fn"]
+    assert idle_fn(None) is None
+
+    ctx.config["graph_extraction_enabled"] = "true"
+    steward = plugin.get_steward()
+    assert steward.config.enabled is True
+    assert plugin.trigger_extraction("chat_nonexistent") is True
+    assert idle_fn(None) is None
+
+    # Redact and inject edge cases
+    assert plugin.redact_text("token=sk-secret-token") == "token=«redacted:sk-…»"
+    assert plugin.inject_message("hello") is True
+
+    cmd = ctx.commands["learn"]["handler"]
+    assert "No active LearnHarness lesson" in cmd("pause", session_id="s_none")
+    assert "No active LearnHarness lesson" in cmd("end", session_id="s_none")
+    assert "No LearnHarness lesson found" in cmd("resume", session_id="s_none")
+    assert "not found" in cmd("resume chat_000000000000", session_id="s_none")
+
+    # Start two lessons on same session_id -> pauses first cleanly
+    class _OriginObj:
+        def to_dict(self) -> dict[str, Any]:
+            return {"platform": "cli", "chat_id": "c1"}
+
+    out1 = cmd("Linear Algebra", session_id="s_cli", source=_OriginObj())
+    assert "Started LearnHarness lesson" in out1
+    out2 = cmd("Calculus", session_id="s_cli")
+    assert "Started LearnHarness lesson" in out2
+    assert "Active LearnHarness lesson: Title for Calculus" in cmd("status", session_id="s_cli")
+
+    # Test LearnHarnessPlugin.handle_command, ingest_source, and idle_sweep with real uncovered session
+    assert "LearnHarness commands" in plugin.handle_command("help")
+    ing = plugin.ingest_source("Topology")
+    assert ing.title == "Title for Topology"
+
+    sessions, _, index = plugin.get_stores()
+    calc_id = index.get_active_chat_id("s_cli")
+    assert calc_id is not None
+    sessions.update_session(
+        calc_id,
+        lambda rec: type(rec)(
+            id=rec.id,
+            title=rec.title,
+            created_at=rec.created_at,
+            updated_at="2020-01-01T00:00:00Z",
+            messages=(
+                {
+                    "id": "m_t1",
+                    "role": "assistant",
+                    "content": [{"type": "text", "text": "Derivative is local slope."}],
+                },
+            ),
+            hermes=type(rec.hermes)(status="paused", phase="teach"),
+        ),
+    )
+    sweep_summary = idle_fn(None)
+    assert sweep_summary is not None and "extracted=" in sweep_summary
+
+    # Missing chat file self-heals cleanly via IndexStore
+    (Path(ctx.config["data_dir"]) / "chats" / f"{calc_id}.json").unlink()
+    assert "No active LearnHarness lesson" in cmd("status", session_id="s_cli")
+    assert "No active LearnHarness lesson" in cmd("pause", session_id="s_cli")
+    assert "No active LearnHarness lesson" in cmd("end", session_id="s_cli")
+
+    # Resume without session_id sets pendingBySender and prints ready card
+    ctx.inject_returns = False
+    r_out = cmd(f"resume {out1.split('`')[1]}", platform="telegram", source={"user_id": "u_pend"})
+    assert "Reply to continue the lesson." in r_out
+
+    # Broken ctx methods fail open cleanly
+    class _BrokenCtx(FakeContext):
+        def redact_text(self, text: str, *, force: bool = False) -> str:
+            raise RuntimeError("redact down")
+
+        def inject_message(self, *args: Any, **kwargs: Any) -> bool:
+            raise RuntimeError("inject down")
+
+    b_plugin = LearnHarnessPlugin(_BrokenCtx())
+    assert b_plugin.redact_text("abc") == "abc"
+    assert b_plugin.inject_message("hi") is False
+    assert b_plugin.trigger_extraction("chat_000000000000") is True

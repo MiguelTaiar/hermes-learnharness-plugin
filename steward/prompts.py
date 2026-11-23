@@ -7,7 +7,10 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from store.models import DerivedGraph, SessionFindings
+if __package__ and "." in __package__:
+    from ..store.models import DerivedGraph, SessionFindings
+else:
+    from store.models import DerivedGraph, SessionFindings
 
 from .models import CandidateMatch
 

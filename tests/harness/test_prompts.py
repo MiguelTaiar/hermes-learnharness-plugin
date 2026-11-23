@@ -23,7 +23,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_render_turn_state_respects_strict_6500_char_cap_under_worst_case() -> None:
-    nodes = tuple(PlanNode(id=f"node_{i}", title=f"Concept number {i} with long description") for i in range(35))
+    nodes = tuple(
+        PlanNode(id=f"node_{i}", title=f"Concept number {i} with long description")
+        for i in range(35)
+    )
     edges = tuple(PlanEdge(from_id=f"node_{i}", to_id=f"node_{i + 1}") for i in range(34))
     tree = PlanTree(nodes=nodes, edges=edges, version=3)
 
@@ -89,7 +92,9 @@ def test_render_turn_state_respects_strict_6500_char_cap_under_worst_case() -> N
     assert "Phase: TEACH" in rendered
     assert "Identity skip paths preserve gradient magnitude" in rendered
     assert "Confuses skip connections with dropout" in rendered
-    assert "CORRECTION: Your previous teach turn ended without calling `lh_teach_question`" in rendered
+    assert (
+        "CORRECTION: Your previous teach turn ended without calling `lh_teach_question`" in rendered
+    )
 
 
 def test_render_turn_state_phase_directives_and_plan_statuses() -> None:
@@ -135,8 +140,16 @@ def test_render_turn_state_phase_directives_and_plan_statuses() -> None:
             {
                 "role": "assistant",
                 "content": [
-                    {"type": "toolCall", "name": "lh_teach_question", "arguments": {"node_id": "root-truth"}},
-                    {"type": "toolCall", "name": "lh_teach_question", "arguments": {"node_id": "next-step"}},
+                    {
+                        "type": "toolCall",
+                        "name": "lh_teach_question",
+                        "arguments": {"node_id": "root-truth"},
+                    },
+                    {
+                        "type": "toolCall",
+                        "name": "lh_teach_question",
+                        "arguments": {"node_id": "next-step"},
+                    },
                 ],
             }
         ],

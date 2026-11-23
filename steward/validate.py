@@ -5,13 +5,22 @@ from __future__ import annotations
 from collections.abc import Set as AbstractSet
 from typing import Any
 
-from store.models import (
-    AuditLink,
-    AuditVerdicts,
-    ExtractedChain,
-    ExtractedProposition,
-    SessionFindings,
-)
+if __package__ and "." in __package__:
+    from ..store.models import (
+        AuditLink,
+        AuditVerdicts,
+        ExtractedChain,
+        ExtractedProposition,
+        SessionFindings,
+    )
+else:
+    from store.models import (
+        AuditLink,
+        AuditVerdicts,
+        ExtractedChain,
+        ExtractedProposition,
+        SessionFindings,
+    )
 
 
 def parse_findings_payload(raw: Any) -> tuple[SessionFindings | None, str | None]:

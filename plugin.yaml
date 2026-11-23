@@ -1,0 +1,57 @@
+manifest_version: 2
+api_version: 1
+name: learnharness
+version: 0.1.0
+kind: standalone
+license: MIT
+description: Structured teaching engine (probe -> Mermaid DAG plan -> one-step-at-a-time teaching) and proposition Knowledge Graph for Hermes Agent.
+tags:
+  - learning
+  - education
+  - knowledge-graph
+  - pedagogy
+capabilities: []
+provides_tools:
+  - lh_start_session
+  - lh_resume_session
+  - lh_pause_session
+  - lh_complete_session
+  - lh_graph_lookup
+  - lh_probe_question
+  - lh_probe_done
+  - lh_plan_init
+  - lh_teach_question
+provides_hooks:
+  - pre_llm_call
+  - pre_tool_call
+  - post_tool_call
+  - post_llm_call
+  - post_compaction
+  - on_session_finalize
+  - on_session_reset
+config_schema:
+  data_dir:
+    type: str
+    default: ""
+    label: "Custom data directory"
+    description: "Optional override for chats/ and graph/ storage (defaults to Hermes plugin-data/learnharness)"
+  graph_extraction_enabled:
+    type: bool
+    default: true
+    label: "Background knowledge graph extraction"
+    description: "Silently extract propositions and reasoning chains after sessions end"
+  preferred_languages:
+    type: list
+    default: ["en"]
+    label: "Preferred transcript languages"
+    description: "Language codes preferred when fetching YouTube captions"
+  max_inline_chars:
+    type: int
+    default: 8000
+    label: "Max inline source chars"
+    description: "Maximum characters of ingested source text kept in session context"
+  chunk_token_budget:
+    type: int
+    default: 4096
+    label: "Extraction batch token budget"
+    description: "Token budget per background knowledge graph extraction batch"

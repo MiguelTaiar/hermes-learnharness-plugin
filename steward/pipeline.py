@@ -10,22 +10,40 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from store.coverage import (
-    CoverageSlot,
-    batch_runs,
-    coverage_of,
-    failed_output_call_ids,
-    message_view_lines,
-)
-from store.graph import get_graph, merge_findings
-from store.models import (
-    AuditVerdicts,
-    ChatRecord,
-    CoverageEntry,
-    EmissionStats,
-    SessionFindings,
-)
-from store.repository import GraphStore, SessionStore
+if __package__ and "." in __package__:
+    from ..store.coverage import (
+        CoverageSlot,
+        batch_runs,
+        coverage_of,
+        failed_output_call_ids,
+        message_view_lines,
+    )
+    from ..store.graph import get_graph, merge_findings
+    from ..store.models import (
+        AuditVerdicts,
+        ChatRecord,
+        CoverageEntry,
+        EmissionStats,
+        SessionFindings,
+    )
+    from ..store.repository import GraphStore, SessionStore
+else:
+    from store.coverage import (
+        CoverageSlot,
+        batch_runs,
+        coverage_of,
+        failed_output_call_ids,
+        message_view_lines,
+    )
+    from store.graph import get_graph, merge_findings
+    from store.models import (
+        AuditVerdicts,
+        ChatRecord,
+        CoverageEntry,
+        EmissionStats,
+        SessionFindings,
+    )
+    from store.repository import GraphStore, SessionStore
 
 from .candidates import has_any_candidates, prepare_auditor_candidates
 from .errors import LlmStructuredError
