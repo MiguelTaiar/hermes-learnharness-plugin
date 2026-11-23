@@ -34,7 +34,14 @@ def test_clean_html_prefers_article_and_strips_chrome_and_scripts() -> None:
     assert "Scaled Dot-Product Attention" in cleaned.text
     assert "Queries and keys are multiplied→then scaled by sqrt(d_k)." in cleaned.text
     assert "Softmax normalizes the weights across tokens." in cleaned.text
-    for noise in ("Home | Docs", "Related Ads", "Copyright 2026", "secret_js", "SVG Noise", "Enable JS"):
+    for noise in (
+        "Home | Docs",
+        "Related Ads",
+        "Copyright 2026",
+        "secret_js",
+        "SVG Noise",
+        "Enable JS",
+    ):
         assert noise not in cleaned.text
 
 
@@ -50,4 +57,6 @@ def test_clean_html_falls_back_to_body_when_no_article_or_main() -> None:
     """
     cleaned = clean_html(html)
     assert cleaned.title == "Plain Page"
-    assert cleaned.text == "First paragraph with enough detail.\n\nSecond paragraph follows cleanly."
+    assert (
+        cleaned.text == "First paragraph with enough detail.\n\nSecond paragraph follows cleanly."
+    )

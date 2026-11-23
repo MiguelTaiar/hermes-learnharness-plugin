@@ -14,7 +14,9 @@ from youtube_transcript_api import YouTubeTranscriptApi
 from .models import IngestedSource, IngestionConfig, bound_text
 from .safety import create_http_client
 
-_NOISE_TAG_RE = re.compile(r"\[(?:music|applause|laughter|cheering|silencio|música)\]", re.IGNORECASE)
+_NOISE_TAG_RE = re.compile(
+    r"\[(?:music|applause|laughter|cheering|silencio|música)\]", re.IGNORECASE
+)
 
 
 def _utc_now_iso() -> str:

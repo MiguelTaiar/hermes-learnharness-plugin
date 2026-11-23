@@ -65,11 +65,7 @@ def extract_youtube_video_id(url: str) -> str | None:
                     break
         elif len(path_parts) >= 2 and path_parts[0] in ("shorts", "live", "embed"):
             candidate = path_parts[1]
-    elif (
-        host == "youtube-nocookie.com"
-        and len(path_parts) >= 2
-        and path_parts[0] == "embed"
-    ):
+    elif host == "youtube-nocookie.com" and len(path_parts) >= 2 and path_parts[0] == "embed":
         candidate = path_parts[1]
 
     if candidate and YOUTUBE_ID_RE.fullmatch(candidate):

@@ -24,7 +24,9 @@ class _FakeSnippet:
 
 
 class _FakeTranscript:
-    def __init__(self, language_code: str, is_generated: bool, snippets: list[_FakeSnippet]) -> None:
+    def __init__(
+        self, language_code: str, is_generated: bool, snippets: list[_FakeSnippet]
+    ) -> None:
         self.language_code = language_code
         self.is_generated = is_generated
         self._snippets = snippets
@@ -72,10 +74,10 @@ def test_fetch_oembed_title_success_and_fallback() -> None:
     )
     assert fetch_oembed_title("dQw4w9WgXcQ", http_client=ok_client) == "Attention Explained"
 
-    err_client = httpx.Client(
-        transport=httpx.MockTransport(lambda _req: httpx.Response(404))
+    err_client = httpx.Client(transport=httpx.MockTransport(lambda _req: httpx.Response(404)))
+    assert (
+        fetch_oembed_title("dQw4w9WgXcQ", http_client=err_client) == "YouTube video (dQw4w9WgXcQ)"
     )
-    assert fetch_oembed_title("dQw4w9WgXcQ", http_client=err_client) == "YouTube video (dQw4w9WgXcQ)"
 
 
 def test_fetch_youtube_success_and_partial_fallbacks() -> None:

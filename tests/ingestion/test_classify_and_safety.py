@@ -73,14 +73,21 @@ def test_strip_url_credentials_removes_userinfo_and_secret_params() -> None:
         "http://[::ffff:127.0.0.1]/",
     ],
 )
-def test_ssrf_blocks_dangerous_urls(bad_url: str, public_resolver: Callable[[str], list[str]]) -> None:
+def test_ssrf_blocks_dangerous_urls(
+    bad_url: str, public_resolver: Callable[[str], list[str]]
+) -> None:
     with pytest.raises(UnsafeUrlError):
         assert_safe_url(bad_url, resolver=public_resolver)
     assert is_safe_url(bad_url, resolver=public_resolver) is False
 
 
-def test_ssrf_blocks_dns_rebinding_and_allows_public_ip(public_resolver: Callable[[str], list[str]]) -> None:
-    assert assert_safe_url("https://example.com/post", resolver=public_resolver) == "https://example.com/post"
+def test_ssrf_blocks_dns_rebinding_and_allows_public_ip(
+    public_resolver: Callable[[str], list[str]],
+) -> None:
+    assert (
+        assert_safe_url("https://example.com/post", resolver=public_resolver)
+        == "https://example.com/post"
+    )
     assert is_safe_url("https://example.com/post", resolver=public_resolver) is True
 
     with pytest.raises(UnsafeUrlError, match="non-public IPv4"):
@@ -105,7 +112,9 @@ def test_safety_delegates_to_hermes_tools_url_safety_when_present(
         return "blocked" not in url
 
     def fake_create_client(**kwargs: object) -> httpx.Client:
-        return httpx.Client(transport=httpx.MockTransport(lambda _req: httpx.Response(200)), **kwargs)  # type: ignore[arg-type]
+        return httpx.Client(
+            transport=httpx.MockTransport(lambda _req: httpx.Response(200)), **kwargs
+        )  # type: ignore[arg-type]
 
     fake_url_safety.is_safe_url = fake_is_safe_url  # type: ignore[attr-defined]
     fake_url_safety.create_ssrf_safe_client = fake_create_client  # type: ignore[attr-defined]
