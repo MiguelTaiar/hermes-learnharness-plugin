@@ -109,7 +109,9 @@ def test_create_tree_rejects_cycles_duplicates_unknown_endpoints_and_increments_
 
     tree_v1 = parse_and_create_tree("graph TD\na[A] --> b[B]")
     assert tree_v1.version == 1
-    tree_v2 = parse_and_create_tree("graph TD\na[A] --> b[B]\nb --> c[C]", previous_version=tree_v1.version)
+    tree_v2 = parse_and_create_tree(
+        "graph TD\na[A] --> b[B]\nb --> c[C]", previous_version=tree_v1.version
+    )
     assert tree_v2.version == 2
 
 
@@ -142,8 +144,18 @@ def test_derive_plan_statuses_handles_stays_revisits_and_pruned_nodes() -> None:
             "id": "m4",
             "role": "assistant",
             "content": [
-                {"type": "toolCall", "id": "c3", "name": "lh_predict", "arguments": {"nodeId": "b"}},
-                {"type": "toolCall", "id": "c4", "name": "explain", "arguments": {"nodeId": "pruned"}},
+                {
+                    "type": "toolCall",
+                    "id": "c3",
+                    "name": "lh_predict",
+                    "arguments": {"nodeId": "b"},
+                },
+                {
+                    "type": "toolCall",
+                    "id": "c4",
+                    "name": "explain",
+                    "arguments": {"nodeId": "pruned"},
+                },
             ],
         },
         {

@@ -146,11 +146,21 @@ def test_get_graph_first_line_wins_and_unions_provenance() -> None:
 def test_simplify_chains_applies_subset_and_transitive_ancestry_rules() -> None:
     # [A, B] => X, [X, C] => Y makes [A, B, C] => Y redundant (ancestry-cover).
     # [A, D] => Y is an independent derivation and must remain.
-    c1 = GraphChain("arg_1", ("n_a", "n_b"), "n_x", "2026-11-22T01:00:00Z", (ProvenancePoint("chat_1"),))
-    c2 = GraphChain("arg_2", ("n_x", "n_c"), "n_y", "2026-11-22T02:00:00Z", (ProvenancePoint("chat_1"),))
-    c3 = GraphChain("arg_3", ("n_a", "n_b", "n_c"), "n_y", "2026-11-22T03:00:00Z", (ProvenancePoint("chat_1"),))
-    c4 = GraphChain("arg_4", ("n_x", "n_c", "n_z"), "n_y", "2026-11-22T04:00:00Z", (ProvenancePoint("chat_1"),))
-    c5 = GraphChain("arg_5", ("n_a", "n_d"), "n_y", "2026-11-22T05:00:00Z", (ProvenancePoint("chat_1"),))
+    c1 = GraphChain(
+        "arg_1", ("n_a", "n_b"), "n_x", "2026-11-22T01:00:00Z", (ProvenancePoint("chat_1"),)
+    )
+    c2 = GraphChain(
+        "arg_2", ("n_x", "n_c"), "n_y", "2026-11-22T02:00:00Z", (ProvenancePoint("chat_1"),)
+    )
+    c3 = GraphChain(
+        "arg_3", ("n_a", "n_b", "n_c"), "n_y", "2026-11-22T03:00:00Z", (ProvenancePoint("chat_1"),)
+    )
+    c4 = GraphChain(
+        "arg_4", ("n_x", "n_c", "n_z"), "n_y", "2026-11-22T04:00:00Z", (ProvenancePoint("chat_1"),)
+    )
+    c5 = GraphChain(
+        "arg_5", ("n_a", "n_d"), "n_y", "2026-11-22T05:00:00Z", (ProvenancePoint("chat_1"),)
+    )
 
     kept = simplify_chains([c1, c2, c3, c4, c5])
     assert [c.id for c in kept] == ["arg_1", "arg_2", "arg_5"]
@@ -163,8 +173,12 @@ def test_merge_findings_links_resolves_digest_endpoints_and_checkpoints_last() -
         "chat_1",
         SessionFindings(
             propositions=(
-                ExtractedProposition("p1", "Keys", "Each token emits a key vector.", message_id="m1"),
-                ExtractedProposition("p2", "Queries", "Each token emits a query vector.", message_id="m1"),
+                ExtractedProposition(
+                    "p1", "Keys", "Each token emits a key vector.", message_id="m1"
+                ),
+                ExtractedProposition(
+                    "p2", "Queries", "Each token emits a query vector.", message_id="m1"
+                ),
             ),
             chains=(
                 ExtractedChain(("p2",), "p2"),  # pure self-loop -> empty premises -> skipped
@@ -192,8 +206,15 @@ def test_merge_findings_links_resolves_digest_endpoints_and_checkpoints_last() -
         "chat_2",
         SessionFindings(
             propositions=(
-                ExtractedProposition("p1", "Key Vector", "Tokens have key vectors.", message_id="m2"),
-                ExtractedProposition("p3", "Attention Score", "Dot product of query and key gives score.", message_id="m2"),
+                ExtractedProposition(
+                    "p1", "Key Vector", "Tokens have key vectors.", message_id="m2"
+                ),
+                ExtractedProposition(
+                    "p3",
+                    "Attention Score",
+                    "Dot product of query and key gives score.",
+                    message_id="m2",
+                ),
             ),
             chains=(
                 ExtractedChain((existing_queries_id, "p1"), "p3"),
@@ -239,14 +260,32 @@ def test_query_helpers_list_sessions_propositions_and_find() -> None:
     ledger = _FakeGraphLedger()
     ledger.nodes.extend(
         [
-            GraphNode("n_1", "Softmax Normalization", "Turns logits into probabilities.", ("softmax",), "2026-11-22T10:00:00Z", (ProvenancePoint("chat_a", "m1"),)),
-            GraphNode("n_2", "KV Cache", "Stores past keys and values for decoding.", ("key-value cache",), "2026-11-22T11:00:00Z", (ProvenancePoint("chat_b", "m2"),)),
+            GraphNode(
+                "n_1",
+                "Softmax Normalization",
+                "Turns logits into probabilities.",
+                ("softmax",),
+                "2026-11-22T10:00:00Z",
+                (ProvenancePoint("chat_a", "m1"),),
+            ),
+            GraphNode(
+                "n_2",
+                "KV Cache",
+                "Stores past keys and values for decoding.",
+                ("key-value cache",),
+                "2026-11-22T11:00:00Z",
+                (ProvenancePoint("chat_b", "m2"),),
+            ),
         ]
     )
     meta = _FakeSessionMeta(
         [
-            ChatRecord("chat_a", "Attention Basics", "2026-11-22T09:00:00Z", "2026-11-22T10:00:00Z", ()),
-            ChatRecord("chat_b", "Inference Speed", "2026-11-22T10:30:00Z", "2026-11-22T12:00:00Z", ()),
+            ChatRecord(
+                "chat_a", "Attention Basics", "2026-11-22T09:00:00Z", "2026-11-22T10:00:00Z", ()
+            ),
+            ChatRecord(
+                "chat_b", "Inference Speed", "2026-11-22T10:30:00Z", "2026-11-22T12:00:00Z", ()
+            ),
         ]
     )
 

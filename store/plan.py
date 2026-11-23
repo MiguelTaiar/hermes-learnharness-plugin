@@ -13,9 +13,7 @@ from .models import DerivedPlanStatuses, PlanEdge, PlanNode, PlanTree
 HEADER_RE = re.compile(r"^(graph|flowchart)\s+(td|tb|lr|rl|bt)\s*$", re.IGNORECASE)
 SLUG_RE = re.compile(r"^[a-z0-9]+([_-][a-z0-9]+)*$")
 ARROW_RE = re.compile(r"-->|==>|-\.\->")
-ENDPOINT_RE = re.compile(
-    r'^([^\s()\[\]]+)\s*(?:\[([^\[\]]*)\]|\(\s*"([^"]*)"\s*\)|\(([^()]*)\))?$'
-)
+ENDPOINT_RE = re.compile(r'^([^\s()\[\]]+)\s*(?:\[([^\[\]]*)\]|\(\s*"([^"]*)"\s*\)|\(([^()]*)\))?$')
 TEACHING_QUESTION_TOOLS = frozenset({"quiz", "explain", "lh_check", "lh_predict"})
 
 
@@ -57,7 +55,11 @@ def parse_mermaid_plan(mermaid: str) -> PlanParseResult:
     lines = mermaid.splitlines()
 
     first = next(
-        (idx for idx, line in enumerate(lines) if line.strip() and not line.strip().startswith("%%")),
+        (
+            idx
+            for idx, line in enumerate(lines)
+            if line.strip() and not line.strip().startswith("%%")
+        ),
         -1,
     )
     if first == -1:

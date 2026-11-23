@@ -109,7 +109,11 @@ def message_view_lines(
     """Return extraction-relevant TEACHER lines for a single message."""
     if message.get("role") != "assistant":
         return []
-    failed = failed_output_calls if failed_output_calls is not None else failed_output_call_ids([message])
+    failed = (
+        failed_output_calls
+        if failed_output_calls is not None
+        else failed_output_call_ids([message])
+    )
     return [
         f"TEACHER [{mid}] {text.strip()}"
         for text in user_facing_text_of(message.get("content"), failed)

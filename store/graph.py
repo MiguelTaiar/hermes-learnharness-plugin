@@ -182,9 +182,7 @@ def simplify_chains(lines: Sequence[GraphChain]) -> list[GraphChain]:
     by_conclusion: dict[str, list[tuple[str, tuple[str, ...], str]]] = {}
     for key, bucket in groups.items():
         head = bucket[0]
-        by_conclusion.setdefault(head.conclusion, []).append(
-            (key, head.premises, head.created_at)
-        )
+        by_conclusion.setdefault(head.conclusion, []).append((key, head.premises, head.created_at))
 
     dropped_keys: set[str] = set()
     for candidates in by_conclusion.values():
@@ -210,11 +208,7 @@ def simplify_chains(lines: Sequence[GraphChain]) -> list[GraphChain]:
 
     if not dropped_keys:
         return list(lines)
-    return [
-        line
-        for line in lines
-        if chain_key(line.premises, line.conclusion) not in dropped_keys
-    ]
+    return [line for line in lines if chain_key(line.premises, line.conclusion) not in dropped_keys]
 
 
 def merge_findings(
