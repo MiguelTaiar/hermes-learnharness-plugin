@@ -70,11 +70,15 @@ def test_overlapping_concurrent_sessions_serialize_audit_merge_and_deduplicate_n
     sessions, graph_store = stores
     chat_a = sessions.create_session(
         "Lesson A",
-        messages=[_assistant_msg("ma", "Gradient descent moves opposite the gradient to minimize loss.")],
+        messages=[
+            _assistant_msg("ma", "Gradient descent moves opposite the gradient to minimize loss.")
+        ],
     )
     chat_b = sessions.create_session(
         "Lesson B",
-        messages=[_assistant_msg("mb", "Stepping in the negative gradient direction reduces loss.")],
+        messages=[
+            _assistant_msg("mb", "Stepping in the negative gradient direction reduces loss.")
+        ],
     )
 
     # Both Extractors run in parallel and meet at the barrier BEFORE audit+merge.

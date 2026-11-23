@@ -27,7 +27,9 @@ def test_pipeline_skips_auditor_on_empty_graph_and_handles_multi_batch_digest(
         "Transformers",
         messages=[
             _assistant_msg("m1", "Tokens emit query and key vectors. " + ("x" * 160)),
-            _assistant_msg("m2", "Dot product of queries and keys gives attention logits. " + ("y" * 160)),
+            _assistant_msg(
+                "m2", "Dot product of queries and keys gives attention logits. " + ("y" * 160)
+            ),
         ],
     )
 
@@ -87,7 +89,9 @@ def test_pipeline_retries_validation_error_and_leaves_failed_batch_uncovered(
     stores: tuple[SessionStore, GraphStore],
 ) -> None:
     sessions, graph_store = stores
-    chat = sessions.create_session("Retry Test", messages=[_assistant_msg("m1", "Gradient descent updates weights.")])
+    chat = sessions.create_session(
+        "Retry Test", messages=[_assistant_msg("m1", "Gradient descent updates weights.")]
+    )
 
     # Attempt 1 bad messageId -> Attempt 2 succeeds
     llm_ok = ScriptedLlmClient(
@@ -95,7 +99,12 @@ def test_pipeline_retries_validation_error_and_leaves_failed_batch_uncovered(
             json_result(
                 {
                     "propositions": [
-                        {"id": "p1", "name": "GD", "statement": "GD updates weights.", "messageId": "wrong_id"}
+                        {
+                            "id": "p1",
+                            "name": "GD",
+                            "statement": "GD updates weights.",
+                            "messageId": "wrong_id",
+                        }
                     ],
                     "chains": [],
                 }
@@ -103,26 +112,37 @@ def test_pipeline_retries_validation_error_and_leaves_failed_batch_uncovered(
             json_result(
                 {
                     "propositions": [
-                        {"id": "p1", "name": "GD", "statement": "GD updates weights.", "messageId": "m1"}
+                        {
+                            "id": "p1",
+                            "name": "GD",
+                            "statement": "GD updates weights.",
+                            "messageId": "m1",
+                        }
                     ],
                     "chains": [],
                 }
             ),
         ]
     )
-    steward_ok = GraphSteward(sessions, graph_store, llm_ok, config=StewardConfig(max_validation_retries=1))
+    steward_ok = GraphSteward(
+        sessions, graph_store, llm_ok, config=StewardConfig(max_validation_retries=1)
+    )
     assert steward_ok.extract_chat(chat.id).status == "extracted"
     assert "VALIDATION ERROR" in llm_ok.calls[1].user_text
 
     # Exhausted retries must NOT write coverage.jsonl
-    chat2 = sessions.create_session("Fail Test", messages=[_assistant_msg("m2", "Softmax normalizes logits.")])
+    chat2 = sessions.create_session(
+        "Fail Test", messages=[_assistant_msg("m2", "Softmax normalizes logits.")]
+    )
     llm_fail = ScriptedLlmClient(
         [
             json_result({"propositions": []}),  # missing chains!
             json_result({"propositions": []}),
         ]
     )
-    steward_fail = GraphSteward(sessions, graph_store, llm_fail, config=StewardConfig(max_validation_retries=1))
+    steward_fail = GraphSteward(
+        sessions, graph_store, llm_fail, config=StewardConfig(max_validation_retries=1)
+    )
     fail_outcome = steward_fail.extract_chat(chat2.id)
     assert fail_outcome.status == "failed"
     assert all(e.chat_id != chat2.id for e in graph_store.read_coverage())
@@ -150,7 +170,9 @@ def test_pipeline_empty_findings_checkpoints_and_idle_sweep_skips_active(
     )
 
     llm = ScriptedLlmClient([json_result({"propositions": [], "chains": []})])
-    steward = GraphSteward(sessions, graph_store, llm, config=StewardConfig(idle_min_idle_hours=0.5))
+    steward = GraphSteward(
+        sessions, graph_store, llm, config=StewardConfig(idle_min_idle_hours=0.5)
+    )
 
     outcomes = steward.sweep_uncovered_sessions(now=now)
     assert len(outcomes) == 1
@@ -158,3 +180,154 @@ def test_pipeline_empty_findings_checkpoints_and_idle_sweep_skips_active(
     assert outcomes[0].status == "extracted"
     assert any(e.chat_id == paused_chat.id for e in graph_store.read_coverage())
     assert all(e.chat_id != active_chat.id for e in graph_store.read_coverage())
+
+
+def test_pipeline_disabled_trigger_background_and_auditor_retry_failure(
+    stores: tuple[SessionStore, GraphStore],
+) -> None:
+    sessions, graph_store = stores
+    chat = sessions.create_session(
+        "Background & Auditor",
+        messages=[_assistant_msg("m1", "Cosine similarity normalizes dot products.")],
+    )
+
+    disabled = GraphSteward(
+        sessions,
+        graph_store,
+        ScriptedLlmClient([]),
+        config=StewardConfig(enabled=False),
+    )
+    assert disabled.extract_chat(chat.id).status == "disabled"
+    assert disabled.trigger_background(chat.id) is False
+    assert disabled.sweep_uncovered_sessions() == []
+
+    # Trigger background successfully using a real thread
+    steward_bg = GraphSteward(
+        sessions,
+        graph_store,
+        ScriptedLlmClient(
+            [
+                json_result(
+                    {
+                        "propositions": [
+                            {
+                                "id": "p1",
+                                "name": "Cosine Similarity",
+                                "statement": "Cosine similarity normalizes dot products by vector norms.",
+                                "messageId": "m1",
+                            }
+                        ],
+                        "chains": [],
+                    }
+                )
+            ]
+        ),
+    )
+    spawned: list[object] = []
+
+    def _capture_spawner(target: object, name: str) -> object:
+        import threading
+
+        t = threading.Thread(target=target, name=name, daemon=True)  # type: ignore[arg-type]
+        t.start()
+        spawned.append(t)
+        return t
+
+    steward_bg._thread_spawner = _capture_spawner  # type: ignore[assignment]
+    assert steward_bg.trigger_background(chat.id) is True
+    for t in spawned:
+        t.join(timeout=5)  # type: ignore[attr-defined]
+    assert len(get_graph(graph_store).nodes) == 1
+
+    # Second chat triggers Auditor: attempt 1 returns unknown linkTo, attempt 2 succeeds
+    chat2 = sessions.create_session(
+        "Auditor Retry",
+        messages=[_assistant_msg("m2", "Normalized dot product is cosine similarity.")],
+    )
+    existing_id = get_graph(graph_store).nodes[0].id
+    steward_aud = GraphSteward(
+        sessions,
+        graph_store,
+        ScriptedLlmClient(
+            [
+                json_result(
+                    {
+                        "propositions": [
+                            {
+                                "id": "p1",
+                                "name": "Cosine Similarity",
+                                "statement": "Normalized dot product measures angle cosine.",
+                                "messageId": "m2",
+                            }
+                        ],
+                        "chains": [],
+                    }
+                ),
+                json_result({"links": [{"id": "p1", "linkTo": "n_nonexistent"}]}),
+                json_result({"links": [{"id": "p1", "linkTo": existing_id}]}),
+            ]
+        ),
+        config=StewardConfig(max_validation_retries=1),
+    )
+    out = steward_aud.extract_chat(chat2.id)
+    assert out.status == "extracted"
+    assert out.nodes_added == 0
+    assert out.auditor_usage.calls == 2
+
+    # Auditor exhausted retries returns status="failed" and leaves chat3 uncovered
+    chat3 = sessions.create_session(
+        "Auditor Fail",
+        messages=[_assistant_msg("m3", "Normalized dot product is cosine similarity.")],
+    )
+    steward_aud_fail = GraphSteward(
+        sessions,
+        graph_store,
+        ScriptedLlmClient(
+            [
+                json_result(
+                    {
+                        "propositions": [
+                            {
+                                "id": "p1",
+                                "name": "Cosine Similarity",
+                                "statement": "Normalized dot product measures angle cosine.",
+                                "messageId": "m3",
+                            }
+                        ],
+                        "chains": [],
+                    }
+                ),
+                json_result({"links": [{"id": "p1", "linkTo": "n_bad"}]}),
+                json_result({"links": [{"id": "p1", "linkTo": "n_bad2"}]}),
+            ]
+        ),
+        config=StewardConfig(max_validation_retries=1),
+    )
+    assert steward_aud_fail.extract_chat(chat3.id).status == "failed"
+
+    # LlmStructuredError fails open with status="failed"
+    from steward.errors import LlmStructuredError
+    from steward.models import StructuredCallResult
+
+    def _raise_llm(_call: RecordedLlmCall) -> StructuredCallResult:
+        raise LlmStructuredError("provider offline")
+
+    assert (
+        GraphSteward(sessions, graph_store, ScriptedLlmClient(_raise_llm))
+        .extract_chat(chat3.id)
+        .status
+        == "failed"
+    )
+
+    # raw_text fallback when parsed is None
+    raw_only = StructuredCallResult(
+        parsed=None,
+        raw_text='{"propositions": [], "chains": []}',
+        model="raw-model",
+    )
+    assert (
+        GraphSteward(sessions, graph_store, ScriptedLlmClient([raw_only]))
+        .extract_chat(chat3.id)
+        .status
+        == "extracted"
+    )

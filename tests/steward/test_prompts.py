@@ -19,13 +19,42 @@ from store.models import (
 def test_source_digest_scopes_strictly_to_chat_id() -> None:
     graph = DerivedGraph(
         nodes=(
-            GraphNode("n_1", "Keys", "Tokens emit keys.", (), "2026-11-22T00:00:00Z", (ProvenancePoint("chat_1", "m1"),)),
-            GraphNode("n_2", "Queries", "Tokens emit queries.", (), "2026-11-22T00:00:00Z", (ProvenancePoint("chat_1", "m1"),)),
-            GraphNode("n_other", "Other", "From another chat.", (), "2026-11-22T00:00:00Z", (ProvenancePoint("chat_2", "m1"),)),
+            GraphNode(
+                "n_1",
+                "Keys",
+                "Tokens emit keys.",
+                (),
+                "2026-11-22T00:00:00Z",
+                (ProvenancePoint("chat_1", "m1"),),
+            ),
+            GraphNode(
+                "n_2",
+                "Queries",
+                "Tokens emit queries.",
+                (),
+                "2026-11-22T00:00:00Z",
+                (ProvenancePoint("chat_1", "m1"),),
+            ),
+            GraphNode(
+                "n_other",
+                "Other",
+                "From another chat.",
+                (),
+                "2026-11-22T00:00:00Z",
+                (ProvenancePoint("chat_2", "m1"),),
+            ),
         ),
         chains=(
-            GraphChain("arg_1", ("n_1",), "n_2", "2026-11-22T00:00:00Z", (ProvenancePoint("chat_1", ""),)),
-            GraphChain("arg_2", ("n_other",), "n_2", "2026-11-22T00:00:00Z", (ProvenancePoint("chat_2", ""),)),
+            GraphChain(
+                "arg_1", ("n_1",), "n_2", "2026-11-22T00:00:00Z", (ProvenancePoint("chat_1", ""),)
+            ),
+            GraphChain(
+                "arg_2",
+                ("n_other",),
+                "n_2",
+                "2026-11-22T00:00:00Z",
+                (ProvenancePoint("chat_2", ""),),
+            ),
         ),
     )
 
@@ -37,7 +66,9 @@ def test_source_digest_scopes_strictly_to_chat_id() -> None:
     assert "[n_1 ⇒ n_2]" in digest
     assert "arg_2" not in digest
 
-    extractor_text = build_extractor_user_text(["TEACHER [m2] Next idea."], title="Attention", digest=digest)
+    extractor_text = build_extractor_user_text(
+        ["TEACHER [m2] Next idea."], title="Attention", digest=digest
+    )
     assert extractor_text.startswith("# Attention")
     assert "THE GRAPH SO FAR" in extractor_text
     assert "TEACHER [m2] Next idea." in extractor_text

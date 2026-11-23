@@ -6,7 +6,9 @@ from steward.candidates import has_any_candidates, prepare_auditor_candidates
 from store.models import ExtractedProposition, GraphNode, ProvenancePoint
 
 
-def test_prepare_auditor_candidates_ranks_exact_and_bm25_matches_and_short_circuits_zero_overlap() -> None:
+def test_prepare_auditor_candidates_ranks_exact_and_bm25_matches_and_short_circuits_zero_overlap() -> (
+    None
+):
     nodes = [
         GraphNode(
             id="n_dot",

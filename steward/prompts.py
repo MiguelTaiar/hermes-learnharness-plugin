@@ -38,15 +38,9 @@ Return strict JSON matching the schema: {"links": [{"id": "<finding_id>", "linkT
 def source_digest(graph: DerivedGraph, chat_id: str) -> str:
     """Render THE GRAPH SO FAR scoped strictly to chat_id (verbatim node IDs and derivations)."""
     name_of = {node.id: node.name for node in graph.nodes}
-    ours = [
-        node
-        for node in graph.nodes
-        if any(pt.chat_id == chat_id for pt in node.provenance)
-    ]
+    ours = [node for node in graph.nodes if any(pt.chat_id == chat_id for pt in node.provenance)]
     our_chains = [
-        chain
-        for chain in graph.chains
-        if any(pt.chat_id == chat_id for pt in chain.provenance)
+        chain for chain in graph.chains if any(pt.chat_id == chat_id for pt in chain.provenance)
     ]
     if not ours and not our_chains:
         return ""

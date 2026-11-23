@@ -57,7 +57,9 @@ _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
 def _tokenize(text: str) -> list[str]:
-    return [tok for tok in _TOKEN_RE.findall(text.casefold()) if len(tok) >= 2 and tok not in _STOPWORDS]
+    return [
+        tok for tok in _TOKEN_RE.findall(text.casefold()) if len(tok) >= 2 and tok not in _STOPWORDS
+    ]
 
 
 def _normalize_phrase(text: str) -> str:
@@ -76,7 +78,9 @@ def prepare_auditor_candidates(
 
     n_docs = len(existing_nodes)
     doc_freq: Counter[str] = Counter()
-    indexed_nodes: list[tuple[GraphNode, Counter[str], Counter[str], Counter[str], str, frozenset[str]]] = []
+    indexed_nodes: list[
+        tuple[GraphNode, Counter[str], Counter[str], Counter[str], str, frozenset[str]]
+    ] = []
 
     for node in existing_nodes:
         name_tokens = Counter(_tokenize(node.name))

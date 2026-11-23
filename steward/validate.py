@@ -124,9 +124,12 @@ def validate_findings_chains(
 def parse_audit_payload(raw: Any) -> tuple[AuditVerdicts | None, str | None]:
     """Parse raw Auditor JSON into AuditVerdicts."""
     if not isinstance(raw, dict):
-        return None, 'Auditor output must be a JSON object with a `links` array.'
+        return None, "Auditor output must be a JSON object with a `links` array."
     if "links" not in raw or not isinstance(raw["links"], list):
-        return None, 'Auditor output is missing required `links` array — pass "links": [] when none match.'
+        return (
+            None,
+            'Auditor output is missing required `links` array — pass "links": [] when none match.',
+        )
 
     links: list[AuditLink] = []
     for idx, item in enumerate(raw["links"]):
